@@ -30,7 +30,10 @@ app = Flask(__name__)
 CORS(app, origins=["http://localhost:5173", "http://127.0.0.1:5173"])
 
 # ─── Configuration ────────────────────────────────────────────────────────────
-MOCK_MODE = True
+# MOCK_MODE=true  → serve simulated data from mock_data.py (no Spark needed)
+# MOCK_MODE=false → serve REAL Spark output from data/output + data/analytics,
+#                   falling back to mock for any file not produced yet.
+MOCK_MODE = os.environ.get('MOCK_MODE', 'true').lower() not in ('false', '0', 'no')
 TEAM1 = os.environ.get('TEAM1', 'CSK')
 TEAM2 = os.environ.get('TEAM2', 'MI')
 DATA_DIR = os.path.join(os.path.dirname(__file__), 'data', 'output')
