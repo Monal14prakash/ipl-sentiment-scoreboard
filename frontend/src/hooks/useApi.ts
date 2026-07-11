@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { DashboardData, Tweet, SentimentData, MatchScore, MomentumOver, TrendingTag, HeatmapCell, ShapExplanation, TeamSentiment, TeamCount, SentimentDistribution, AnalyticsSummary, TopTeam } from '../types';
 
-const API_BASE = 'http://localhost:5000';
+const API_BASE = 'http://127.0.0.1:5000';
 
 function useFetch<T>(url: string, interval: number = 5000): { data: T | null; loading: boolean; error: string | null; refetch: () => void } {
   const [data, setData] = useState<T | null>(null);
@@ -35,7 +35,7 @@ function useFetch<T>(url: string, interval: number = 5000): { data: T | null; lo
 }
 
 export function useDashboard() {
-  return useFetch<DashboardData>(`${API_BASE}/api/dashboard`, 5000);
+  return useFetch<DashboardData>(`${API_BASE}/api/dashboard`, 3000);
 }
 
 export function useLiveSentiment() {

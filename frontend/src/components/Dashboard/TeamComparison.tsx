@@ -19,10 +19,35 @@ export default function TeamComparison({ teams }: Props) {
     ? Math.round((Math.max(0, team1.sentimentScore + 1) / (team1.sentimentScore + team2.sentimentScore + 2)) * 100)
     : 50;
 
+  const sum1 = team1.positive + team1.negative + team1.neutral;
+  const sum2 = team2.positive + team2.negative + team2.neutral;
+  const isRaw1 = sum1 > 100;
+  const isRaw2 = sum2 > 100;
+  const pctPos1 = isRaw1 ? (sum1 > 0 ? (team1.positive / sum1) * 100 : 0) : team1.positive;
+  const pctPos2 = isRaw2 ? (sum2 > 0 ? (team2.positive / sum2) * 100 : 0) : team2.positive;
+
   const battleBars = [
-    { label: 'Positive %', v1: team1.positive, v2: team2.positive },
-    { label: 'Tweet Volume', v1: team1.totalTweets, v2: team2.totalTweets },
-    { label: 'Sentiment Score', v1: (team1.sentimentScore + 1) * 50, v2: (team2.sentimentScore + 1) * 50 },
+    {
+      label: 'Positive %',
+      v1: pctPos1,
+      v2: pctPos2,
+      display1: `${Math.round(pctPos1)}%`,
+      display2: `${Math.round(pctPos2)}%`,
+    },
+    {
+      label: 'Tweet Volume',
+      v1: team1.totalTweets,
+      v2: team2.totalTweets,
+      display1: team1.totalTweets.toLocaleString(),
+      display2: team2.totalTweets.toLocaleString(),
+    },
+    {
+      label: 'Sentiment Score',
+      v1: (team1.sentimentScore + 1) * 50,
+      v2: (team2.sentimentScore + 1) * 50,
+      display1: `${Math.round((team1.sentimentScore + 1) * 50)}`,
+      display2: `${Math.round((team2.sentimentScore + 1) * 50)}`,
+    },
   ];
 
   return (
@@ -208,7 +233,7 @@ export default function TeamComparison({ teams }: Props) {
                 fontWeight: 700,
                 color: t1Colors.primary,
               }}>
-                <CountUp end={Math.round(bar.v1)} />
+                {bar.display1}
               </span>
               <span style={{
                 fontFamily: "'Rajdhani', sans-serif",
@@ -226,7 +251,7 @@ export default function TeamComparison({ teams }: Props) {
                 fontWeight: 700,
                 color: t2Colors.primary,
               }}>
-                <CountUp end={Math.round(bar.v2)} />
+                {bar.display2}
               </span>
             </div>
             <div style={{

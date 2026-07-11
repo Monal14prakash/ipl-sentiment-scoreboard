@@ -52,6 +52,7 @@ function CircularProgress({ value, color, label, size = 90 }: { value: number; c
         }}>
           <CountUp
             end={value}
+            decimals={1}
             suffix="%"
             style={{
               fontFamily: "'Orbitron', monospace",
@@ -193,11 +194,27 @@ export default function SentimentGauge({ data }: Props) {
       </div>
 
       {/* Circular Progress Rings */}
-      <div style={{ display: 'flex', justifyContent: 'space-around' }}>
-        <CircularProgress value={data.positive} color="#39FF14" label="Positive" />
-        <CircularProgress value={data.neutral} color="#8892B0" label="Neutral" />
-        <CircularProgress value={data.negative} color="#FF4444" label="Negative" />
-      </div>
+      {(() => {
+        // data.positive/negative/neutral can be either:
+        //   - percentages (mock mode)  e.g. 42, 26, 32
+        //   - raw counts  (live mode)  e.g. 4109, 1145, 0
+        // Normalise to 0-100 percentages so the rings always display correctly.
+        const rawPos = data.positive ?? 0;
+        const rawNeg = data.negative ?? 0;
+        const rawNeu = data.neutral ?? 0;
+        const total = rawPos + rawNeg + rawNeu;
+        const isRawCounts = total > 100;
+        const pctPos = isRawCounts ? (total > 0 ? (rawPos / total) * 100 : 0) : rawPos;
+        const pctNeg = isRawCounts ? (total > 0 ? (rawNeg / total) * 100 : 0) : rawNeg;
+        const pctNeu = isRawCounts ? (total > 0 ? (rawNeu / total) * 100 : 0) : rawNeu;
+        return (
+          <div style={{ display: 'flex', justifyContent: 'space-around' }}>
+            <CircularProgress value={pctPos} color="#39FF14" label="Positive" />
+            <CircularProgress value={pctNeu} color="#8892B0" label="Neutral" />
+            <CircularProgress value={pctNeg} color="#FF4444" label="Negative" />
+          </div>
+        );
+      })()}
     </GlassCard>
   );
 }

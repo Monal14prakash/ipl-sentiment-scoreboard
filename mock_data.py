@@ -8,6 +8,52 @@ import time
 import json
 import math
 from datetime import datetime, timedelta
+from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
+
+# Single shared VADER analyzer. Its `lexicon` maps words to sentiment
+# valence scores (roughly -4..+4); we use those as real, explainable
+# per-word feature impacts instead of random numbers.
+_vader = SentimentIntensityAnalyzer()
+
+
+def vader_explanation(text, tweet_id=None):
+    """Build a real (non-mocked) explanation of a VADER sentiment decision.
+
+    Each token's impact is its actual VADER lexicon valence (normalised to
+    ~[-1, 1]); the prediction/confidence come from the compound score. This
+    is genuine lexicon-based explainability — no ML model, no random values.
+    """
+    scores = _vader.polarity_scores(text or "")
+    compound = scores["compound"]
+    if compound >= 0.05:
+        prediction = "positive"
+    elif compound <= -0.05:
+        prediction = "negative"
+    else:
+        prediction = "neutral"
+
+    features = []
+    for word in (text or "").split()[:12]:
+        clean = word.strip("#@!.,?:;\"'()").lower()
+        if len(clean) <= 2:
+            continue
+        valence = _vader.lexicon.get(clean)
+        if valence is None or valence == 0:
+            continue
+        impact = round(max(-1.0, min(1.0, valence / 4.0)), 3)
+        features.append({
+            "word": clean,
+            "impact": impact,
+            "direction": "positive" if impact > 0 else "negative",
+        })
+    features.sort(key=lambda x: abs(x["impact"]), reverse=True)
+    return {
+        "tweetId": tweet_id if tweet_id is not None else str(random.randint(1000, 9999)),
+        "tweetText": text,
+        "prediction": prediction,
+        "confidence": round(min(0.99, 0.5 + abs(compound) / 2), 2),
+        "features": features[:6],
+    }
 
 # ─── TEAM DATA ────────────────────────────────────────────────────────────────
 TEAMS = ['CSK', 'MI', 'RCB', 'KKR', 'DC', 'SRH', 'PBKS', 'RR', 'GT', 'LSG']
@@ -486,29 +532,21 @@ def generate_heatmap(team1, team2):
     return cells
 
 def generate_shap_explanations(team1, team2):
-    """Generate SHAP-like explanations."""
+    """Generate real VADER lexicon explanations for a handful of tweets.
+
+    Previously these were random numbers; now each explanation is produced by
+    `vader_explanation`, which reports the actual per-word valence VADER used
+    to reach its decision. Only tweets that contain scored words are kept, so
+    the "Explainable AI" panel always shows meaningful contributions.
+    """
     explanations = []
-    for _ in range(5):
+    attempts = 0
+    while len(explanations) < 5 and attempts < 40:
+        attempts += 1
         tweet = generate_tweet(team1, team2)
-        words = tweet['text'].split()[:8]
-        features = []
-        for word in words:
-            clean = word.strip('#@!.,')
-            if len(clean) > 2:
-                impact = round(random.uniform(-0.5, 0.5), 3)
-                features.append({
-                    'word': clean,
-                    'impact': impact,
-                    'direction': 'positive' if impact > 0 else 'negative',
-                })
-        features.sort(key=lambda x: abs(x['impact']), reverse=True)
-        explanations.append({
-            'tweetId': tweet['id'],
-            'tweetText': tweet['text'],
-            'prediction': tweet['sentiment'],
-            'confidence': round(random.uniform(0.65, 0.98), 2),
-            'features': features[:6],
-        })
+        exp = vader_explanation(tweet['text'], tweet_id=tweet['id'])
+        if exp['features']:
+            explanations.append(exp)
     return explanations
 
 def generate_full_dashboard(team1='CSK', team2='MI'):

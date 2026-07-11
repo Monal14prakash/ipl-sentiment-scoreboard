@@ -1,2 +1,18 @@
-flask
-flask-cors
+# Python dependencies for the IPL Sentiment Scoreboard backend.
+# Pinned to the versions this project was built and tested against.
+# Install with:  pip install -r requirements.txt   (Python 3.10 recommended)
+
+# ─── Web API + frontend serving ───────────────────────────────
+Flask==3.1.2
+flask-cors==6.0.2
+
+# ─── Big Data pipeline (PySpark Structured Streaming) ─────────
+# NOTE: PySpark also requires a Java JDK 17 on the machine (see README).
+pyspark==3.5.1
+pyarrow==22.0.0
+
+# ─── Sentiment analysis (lexicon-based) ───────────────────────
+vaderSentiment==3.3.2
+
+# ─── CSV ingestion for the tweet producer ─────────────────────
+pandas==2.1.0
