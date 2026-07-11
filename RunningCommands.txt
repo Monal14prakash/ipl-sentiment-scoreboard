@@ -1,0 +1,32 @@
+# T1 (start FIRST):
+python tweet_producer.py
+
+# T2 (after T1 is listening):
+python spark_pipeline.py
+
+# T3 (LIVE mode):
+$env:MOCK_MODE="false"; python api_server.py
+
+# T4:
+cd frontend; npm run dev
+
+
+info 
+The 81% represents the Dynamic Crowd Excitement Score.
+
+Instead of just showing raw tweet volume, this percentage tells you how much of the opinionated crowd is cheering vs complaining.
+
+Here is exactly what that number conveys:
+
+It takes the total number of Positive tweets and divides it by the total number of opinionated tweets (Positive + Negative), completely ignoring the neutral factual tweets.
+It then adds a slight dynamic "boost" based on the overall compound strength of the emotions.
+So, an 81% means that 81% of the fans who are expressing an opinion right now are highly positive/excited!
+The Taglines
+The tagline below the meter automatically changes based on this excitement percentage. Here are all the taglines programmed into the dashboard and when they trigger:
+
+> 80%: 🔥 ELECTRIC ATMOSPHERE! (The crowd is roaring, highly positive ratio)
+61% – 80%: 🎉 Fans are Pumped! (Strong support and cheers)
+41% – 60%: 👏 Building Excitement (Mixed opinions, or a balanced game)
+21% – 40%: 😐 Quiet Stands (Mostly negative reactions, tension, or disappointment)
+0% – 20%: 😴 Crowd is Silent (Overwhelmingly negative sentiment, e.g., a massive batting collapse)
+Whenever the excitement crosses into the > 80% (Electric Atmosphere) range, the UI also automatically triggers a fireworks animation across the dashboard to celebrate the high momentum!

@@ -9,7 +9,18 @@ interface Props {
 }
 
 export default function FanMoodMeter({ data }: Props) {
-  const excitement = Math.max(0, Math.min(100, data.positive + data.overallScore * 20));
+  const rawPos = data.positive ?? 0;
+  const rawNeg = data.negative ?? 0;
+  const opinionatedTotal = rawPos + rawNeg;
+  
+  // Base excitement on the ratio of positive to negative sentiment, ignoring neutral
+  // Default to 50% if there are no opinionated tweets
+  const baseExcitement = opinionatedTotal > 0 
+    ? (rawPos / opinionatedTotal) * 100 
+    : 50;
+
+  // Add a dynamic boost from the overall score (which is -1 to +1)
+  const excitement = Math.max(0, Math.min(100, baseExcitement + (data.overallScore * 10)));
   const [showFireworks, setShowFireworks] = useState(false);
 
   useEffect(() => {

@@ -20,7 +20,7 @@ PORT     = 9999
 DELAY    = float(os.environ.get("TWEET_DELAY", "0.1"))   # seconds between tweets (lower = faster stream)
 # Cap total tweets streamed so a demo run finishes quickly instead of pushing
 # ~1M rows. Set MAX_TWEETS=0 to stream the entire dataset.
-MAX_TWEETS = int(os.environ.get("MAX_TWEETS", "5000"))
+MAX_TWEETS = int(os.environ.get("MAX_TWEETS", "0"))
 # Max rows read per CSV. A row cap keeps loading fast; the full 500 MB doesn't
 # need to be parsed just to stream a demo sample. Set READ_CAP=0 for all rows.
 READ_CAP = int(os.environ.get("READ_CAP", "80000"))
@@ -76,43 +76,56 @@ def load_tweets():
     return combined
 
 def stream_tweets(conn, tweets):
+    """Stream tweets to a connected Spark socket continuously."""
     print("Streaming tweets...\n", flush=True)
     sent = 0
-    for _, row in tweets.iterrows():
-        payload = json.dumps({
-            "text":     row["text"],
-            "hashtags": row["hashtags"]
-        }) + "\n"
-        try:
-            conn.sendall(payload.encode("utf-8"))
-            sent += 1
-            if sent % 500 == 0:
-                print(f"  ...streamed {sent} tweets", flush=True)
-            time.sleep(DELAY)
-        except (BrokenPipeError, ConnectionResetError):
-            print("Client disconnected.", flush=True)
-            break
-    print(f"Finished streaming {sent} tweets.", flush=True)
+    cycle = 1
+    
+    while True:
+        # Shuffle tweets for each cycle so it feels random over long periods
+        shuffled = tweets.sample(frac=1, random_state=cycle).reset_index(drop=True)
+        for _, row in shuffled.iterrows():
+            payload = json.dumps({
+                "text":     row["text"],
+                "hashtags": row["hashtags"]
+            }) + "\n"
+            try:
+                conn.sendall(payload.encode("utf-8"))
+                sent += 1
+                if sent % 500 == 0:
+                    print(f"  ...streamed {sent} tweets", flush=True)
+                time.sleep(DELAY)
+            except (BrokenPipeError, ConnectionResetError,
+                    ConnectionAbortedError, OSError):
+                print(f"Client disconnected after {sent} tweets.", flush=True)
+                return False
+                
+        print(f"\n[Producer] Reached end of dataset. Looping dataset (cycle {cycle})...", flush=True)
+        cycle += 1
+
 
 def main():
-    # Bind and listen FIRST, before the (slow) CSV load. Once listen() is called
-    # the OS queues Spark's incoming connection in the backlog, so Spark never
-    # gets "connection refused" even while we're still loading the dataset.
+    # Bind ONCE and keep the server socket alive permanently so Spark can
+    # reconnect after a crash without getting "Connection refused".
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     server.bind((HOST, PORT))
-    server.listen(1)
+    server.listen(5)
     print(f"Producer listening on {HOST}:{PORT} ...", flush=True)
 
     tweets = load_tweets()
 
-    print("Waiting for Spark to connect...", flush=True)
-    conn, addr = server.accept()
-    print(f"Spark connected from {addr}\n", flush=True)
-    stream_tweets(conn, tweets)
+    while True:
+        print("\nWaiting for Spark to connect...", flush=True)
+        try:
+            conn, addr = server.accept()
+        except KeyboardInterrupt:
+            print("\nProducer stopped by user.", flush=True)
+            break
 
-    conn.close()
-    server.close()
+        print(f"Spark connected from {addr}", flush=True)
+        stream_tweets(conn, tweets)
+        conn.close()
 
 if __name__ == "__main__":
     main()

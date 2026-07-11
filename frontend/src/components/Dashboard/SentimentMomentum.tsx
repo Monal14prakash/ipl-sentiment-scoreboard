@@ -2,7 +2,6 @@ import { motion } from 'framer-motion';
 import { useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import type { MomentumOver } from '../../types';
-import { CRICKET_EVENTS } from '../../constants';
 import GlassCard from '../UI/GlassCard';
 
 interface Props {
@@ -12,7 +11,6 @@ interface Props {
 function CustomTooltip({ active, payload }: any) {
   if (!active || !payload?.[0]) return null;
   const d = payload[0].payload as MomentumOver;
-  const event = d.event ? CRICKET_EVENTS[d.event] : null;
 
   return (
     <motion.div
@@ -36,20 +34,6 @@ function CustomTooltip({ active, payload }: any) {
         }}>
           Over {d.over}
         </span>
-        {event && (
-          <span style={{
-            padding: '2px 8px',
-            borderRadius: 20,
-            background: `${event.color}20`,
-            color: event.color,
-            fontSize: '0.65rem',
-            fontFamily: "'Orbitron', monospace",
-            fontWeight: 700,
-            border: `1px solid ${event.color}40`,
-          }}>
-            {event.emoji} {event.label}
-          </span>
-        )}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -104,27 +88,8 @@ export default function SentimentMomentum({ data }: Props) {
             color: '#8892B0',
             marginTop: 4,
           }}>
-            Fan emotion intensity across 20 overs — Sixes spark joy, Wickets bring despair
+            Fan emotion intensity over time
           </p>
-        </div>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          {[
-            { label: 'SIX', color: '#39FF14', emoji: '💥' },
-            { label: 'WICKET', color: '#FF4444', emoji: '🎯' },
-            { label: 'FOUR', color: '#00D4FF', emoji: '🏏' },
-          ].map((legend) => (
-            <div key={legend.label} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ fontSize: '0.8rem' }}>{legend.emoji}</span>
-              <span style={{
-                fontFamily: "'Rajdhani', sans-serif",
-                fontSize: '0.65rem',
-                fontWeight: 600,
-                color: legend.color,
-              }}>
-                {legend.label}
-              </span>
-            </div>
-          ))}
         </div>
       </div>
 
@@ -176,7 +141,8 @@ export default function SentimentMomentum({ data }: Props) {
               }}
             />
             <YAxis
-              domain={[-1, 1]}
+              domain={[0, 0.7]}
+              ticks={[0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70]}
               stroke="#8892B0"
               tick={{ fill: '#8892B0', fontSize: 10, fontFamily: 'Orbitron' }}
               axisLine={{ stroke: 'rgba(255,255,255,0.1)' }}
@@ -185,7 +151,7 @@ export default function SentimentMomentum({ data }: Props) {
               tickFormatter={(v: number) => `${(v * 100).toFixed(0)}`}
             />
 
-            <ReferenceLine y={0} stroke="rgba(255,255,255,0.15)" strokeDasharray="3 3" />
+            <ReferenceLine y={0.3} stroke="rgba(255,255,255,0.15)" strokeDasharray="3 3" />
 
             <Tooltip content={<CustomTooltip />} cursor={false} />
 
@@ -211,7 +177,6 @@ export default function SentimentMomentum({ data }: Props) {
         marginTop: -8,
       }}>
         {data.map((d) => {
-          const event = d.event ? CRICKET_EVENTS[d.event] : null;
           const isHovered = hoveredOver === d.over;
 
           return (
@@ -224,37 +189,15 @@ export default function SentimentMomentum({ data }: Props) {
                 position: 'relative',
               }}
             >
-              {event && (
-                <motion.div
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ delay: 1 + d.over * 0.05, type: 'spring' }}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: 22,
-                    height: 22,
-                    borderRadius: '50%',
-                    background: `${event.color}20`,
-                    border: `1px solid ${event.color}40`,
-                    fontSize: '0.65rem',
-                  }}
-                >
-                  {event.emoji}
-                </motion.div>
-              )}
-              {!event && (
-                <div style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
-                  background: d.sentimentScore > 0 ? 'rgba(57, 255, 20, 0.3)' :
-                              d.sentimentScore < 0 ? 'rgba(255, 68, 68, 0.3)' :
-                              'rgba(136, 146, 176, 0.2)',
-                  margin: '8px auto',
-                }} />
-              )}
+              <div style={{
+                width: 6,
+                height: 6,
+                borderRadius: '50%',
+                background: d.sentimentScore > 0 ? 'rgba(57, 255, 20, 0.3)' :
+                            d.sentimentScore < 0 ? 'rgba(255, 68, 68, 0.3)' :
+                            'rgba(136, 146, 176, 0.2)',
+                margin: '8px auto',
+              }} />
             </motion.div>
           );
         })}
@@ -272,8 +215,6 @@ export default function SentimentMomentum({ data }: Props) {
         {[
           { label: 'Peak Joy', value: `Over ${data.reduce((max, d) => d.sentimentScore > max.sentimentScore ? d : max, data[0]).over}`, color: '#39FF14' },
           { label: 'Peak Despair', value: `Over ${data.reduce((min, d) => d.sentimentScore < min.sentimentScore ? d : min, data[0]).over}`, color: '#FF4444' },
-          { label: 'Sixes', value: data.filter(d => d.event === 'six').length, color: '#FFD700' },
-          { label: 'Wickets', value: data.filter(d => d.event === 'wicket').length, color: '#FF006E' },
           { label: 'Total Tweets', value: data.reduce((sum, d) => sum + d.tweetCount, 0).toLocaleString(), color: '#00D4FF' },
         ].map((stat) => (
           <div key={stat.label} style={{ textAlign: 'center' }}>

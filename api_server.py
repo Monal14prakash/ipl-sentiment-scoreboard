@@ -61,17 +61,15 @@ def get_cached_dashboard():
 
 
 def read_spark_output():
-    """Read latest Spark JSON output from file sink."""
-    if not os.path.exists(DATA_DIR):
+    """Read the latest Spark dashboard snapshot written by spark_pipeline."""
+    filepath = os.path.join(os.path.dirname(__file__), 'data', 'output', 'latest.json')
+    if not os.path.exists(filepath):
         return None
-    files = sorted(
-        [f for f in os.listdir(DATA_DIR) if f.endswith('.json')],
-        reverse=True
-    )
-    if not files:
+    try:
+        with open(filepath, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except (json.JSONDecodeError, IOError):
         return None
-    with open(os.path.join(DATA_DIR, files[0]), 'r') as f:
-        return json.load(f)
 
 
 def read_analytics_file(filename):
@@ -86,6 +84,21 @@ def read_analytics_file(filename):
         return None
 
 
+def read_tweet_buffer():
+    """Read the fast tweet buffer written by Spark every 10 seconds.
+    Returns (tweets_list, total_streamed) or (None, None) if not available."""
+    filepath = os.path.join(DATA_DIR, '..', 'output', 'tweet_buffer.json')
+    filepath = os.path.normpath(filepath)
+    if not os.path.exists(filepath):
+        return None, None
+    try:
+        with open(filepath, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return data.get('tweets'), data.get('totalStreamed')
+    except (json.JSONDecodeError, IOError):
+        return None, None
+
+
 # ─── API Routes ──────────────────────────────────────────────────────────────
 
 @app.route('/api/dashboard', methods=['GET'])
@@ -94,7 +107,13 @@ def get_dashboard():
     if MOCK_MODE:
         return jsonify(get_cached_dashboard())
     data = read_spark_output()
+    # Overlay fast tweet buffer on top of the slower analytics snapshot
     if data:
+        live_tweets, total_streamed = read_tweet_buffer()
+        if live_tweets:
+            data['tweets'] = live_tweets
+        if total_streamed and 'sentiment' in data:
+            data['sentiment']['totalTweets'] = total_streamed
         return jsonify(data)
     return jsonify(get_cached_dashboard())  # Fallback to mock
 
@@ -135,7 +154,11 @@ def get_trending():
 
 @app.route('/api/tweets/stream', methods=['GET'])
 def get_tweets():
-    """Get recent tweets with sentiment."""
+    """Get recent tweets with sentiment — uses fast Spark buffer in live mode."""
+    if not MOCK_MODE:
+        live_tweets, _ = read_tweet_buffer()
+        if live_tweets:
+            return jsonify(live_tweets)
     with _cache_lock:
         if _cache['tweets_buffer']:
             return jsonify(_cache['tweets_buffer'][:20])

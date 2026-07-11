@@ -41,12 +41,13 @@ function SentimentDonut({ data }: { data: Array<{ sentiment: string; percentage:
     neutral: '#8892B0',
   };
 
-  const total = data.reduce((sum, d) => sum + d.percentage, 0) || 100;
+  const total = data.reduce((sum, d) => sum + Number(d.percentage), 0) || 100;
   let cumulative = 0;
 
   const arcs = data.map((d) => {
+    const percentage = Number(d.percentage);
     const startAngle = (cumulative / total) * 360 - 90;
-    cumulative += d.percentage;
+    cumulative += percentage;
     const endAngle = (cumulative / total) * 360 - 90;
     const largeArc = endAngle - startAngle > 180 ? 1 : 0;
 
@@ -70,7 +71,7 @@ function SentimentDonut({ data }: { data: Array<{ sentiment: string; percentage:
       `Z`,
     ].join(' ');
 
-    return { path, color: colors[d.sentiment] || '#8892B0', sentiment: d.sentiment, percentage: d.percentage };
+    return { path, color: colors[d.sentiment] || '#8892B0', sentiment: d.sentiment, percentage };
   });
 
   return (
@@ -88,7 +89,7 @@ function SentimentDonut({ data }: { data: Array<{ sentiment: string; percentage:
           />
         ))}
         <text x={cx} y={cy - 4} textAnchor="middle" fill="#E6F1FF" fontSize="11" fontFamily="Orbitron" fontWeight="700">
-          {total}%
+          {Math.round(total)}%
         </text>
         <text x={cx} y={cy + 12} textAnchor="middle" fill="#8892B0" fontSize="8" fontFamily="Rajdhani" fontWeight="600">
           ANALYZED
@@ -113,7 +114,7 @@ function SentimentDonut({ data }: { data: Array<{ sentiment: string; percentage:
               textTransform: 'capitalize',
               letterSpacing: '0.05em',
             }}>
-              {d.sentiment} {d.percentage}%
+              {d.sentiment} {Number(d.percentage).toFixed(2)}%
             </span>
           </div>
         ))}
@@ -182,13 +183,17 @@ export default function HistoricalAnalytics() {
   const { data: topNegative } = useTopNegativeTeam();
 
   // Compute total tweets for stat card
-  const totalTweets = summary?.totalTweets ?? 0;
-  const totalTeams = summary?.totalTeams ?? 10;
+  const totalTweets = Number(summary?.totalTweets ?? 0);
+  const totalTeams = Number(summary?.totalTeams ?? 10);
   const positiveTeam = topPositive?.[0];
   const negativeTeam = topNegative?.[0];
+  const positiveRatio = positiveTeam ? parseFloat(String(positiveTeam.positive_ratio)) : 0;
+  const negativeRatio = negativeTeam ? parseFloat(String(negativeTeam.negative_ratio)) : 0;
 
   // Sort team counts for bar chart
-  const sortedTeamCounts = [...(teamCounts ?? [])].sort((a, b) => b.count - a.count);
+  const sortedTeamCounts = [...(teamCounts ?? [])]
+    .map(item => ({ ...item, count: Number(item.count) }))
+    .sort((a, b) => b.count - a.count);
 
   return (
     <GlassCard className="col-span-full" delay={0.5} glowColor="rgba(255, 215, 0, 0.15)">
@@ -242,7 +247,7 @@ export default function HistoricalAnalytics() {
         />
         <StatCard
           label="Most Positive"
-          value={positiveTeam?.positive_ratio ?? 0}
+          value={positiveRatio}
           suffix="%"
           color="#39FF14"
           icon="🔥"
@@ -250,7 +255,7 @@ export default function HistoricalAnalytics() {
         />
         <StatCard
           label="Most Negative"
-          value={negativeTeam?.negative_ratio ?? 0}
+          value={negativeRatio}
           suffix="%"
           color="#FF4444"
           icon="😡"
